@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rent vs own AI calculator</title>
+<meta name="claude:search" content="An interactive cost calculator comparing renting cloud AI (per-seat subscriptions, specialist tools, API usage) against owning local AI hardware over several years. Users adjust team size, seat prices, hardware price and running costs to see total cost, breakeven month and savings by team size. Clean instrument-style layout with a cumulative cost chart, deep evergreen, sage and gold. Also called a TCO calculator or buy vs lease model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef2ee,#0c1411);--panel:light-dark(#ffffff,#15201b);--ink:light-dark(#10201a,#e8f0eb);--mute:light-dark(#56655d,#9fb2a8);--line:light-dark(#d5ddd7,#26342d);--acc:light-dark(#1d7a54,#5cc898);--gold:#e5a933;--hero:light-dark(#0f3d2e,#0a271d);--rent:light-dark(#10201a,#e8f0eb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px)}
+p{margin:0 0 12px;max-width:70ch}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.read{display:grid;gap:14px}
+header{background:var(--hero);color:#fff}header .mute{color:#c4dccf}
+.big{font-family:Fraunces,Georgia,serif;font-size:clamp(48px,7vw,80px);font-weight:600;line-height:1;color:var(--gold)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cell{background:rgb(255 255 255/.1);border:1px solid rgb(255 255 255/.22);border-radius:12px;padding:12px 14px}
+.cell b{display:block;font-family:Fraunces,Georgia,serif;font-size:27px;font-weight:600;line-height:1.15}
+.chartbox{background:var(--panel);color:var(--ink);border-radius:16px;padding:16px;box-shadow:0 24px 60px rgb(0 20 12/.4)}
+#chart{width:100%;height:340px;display:block}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:6px}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+</style>
+<header class="band">
+<div class="wrap top">
+ <div class="read">
+  <h1>Rent vs own: what AI really costs a firm</h1>
+  <p class="mute">Cloud AI subscriptions compared with owning local AI hardware, month by month. Change any input below and every number updates.</p>
+  <div>
+   <div class="small mute" id="hLabel">Saved over 3 years by owning</div>
+   <div class="big" id="hSave">–</div>
+  </div>
+  <div class="pair">
+   <div class="cell"><span class="small mute">Breakeven</span><b id="hBe">–</b></div>
+   <div class="cell"><span class="small mute">Owning, % of rent cost</span><b id="hPct">–</b></div>
+   <div class="cell"><span class="small mute">Rent, per user per month</span><b id="hRu">–</b></div>
+   <div class="cell"><span class="small mute">Own, per user per month</span><b id="hOu">–</b></div>
+  </div>
+ </div>
+ <div class="chartbox">
+  <svg id="chart" role="img" aria-label="Cumulative cost of renting versus owning AI over time"></svg>
+  <div class="key"><span><i style="background:var(--rent)"></i>Rent: cumulative cloud spend</span><span><i style="background:var(--acc)"></i>Own: hardware plus running costs</span></div>
+ </div>
+</div>
+</header>
+
+<style>
+.ctl{background:var(--panel);border-block:1px solid var(--line)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.presets button,.btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.presets button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.5vw,32px)}
+@media(max-width:900px){.groups{grid-template-columns:minmax(0,1fr)}}
+.groups h3{font-size:21px;margin:0 0 10px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.f label{font-size:15px}
+.f input,.f select{width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:right}
+.f select{text-align:left}
+.f .n{grid-column:1/-1;font-size:13px;color:var(--mute);line-height:1.4}
+.f.wide{grid-template-columns:minmax(0,1fr)}
+.tag{font-size:12px;padding:1px 6px;border-radius:4px;margin-left:4px;white-space:nowrap}
+.src{background:light-dark(#d9ece1,#1c3a2c)}.gs{background:light-dark(#f8ecc9,#3b3118)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+</style>
+<section class="band ctl">
+<div class="wrap">
+ <h2>Inputs</h2>
+ <p class="mute small">Every input is labelled <span class="tag src">sourced</span> (from a published price) or <span class="tag gs">assumption</span> (a working guess to replace with real data). Alpaca has not published pricing, so its machine is a placeholder.</p>
+ <div class="presets" id="presets"></div>
+ <div class="groups" id="groups"></div>
+ <div class="acts">
+  <button class="btn" id="copy">Copy summary</button>
+  <span class="small mute" id="copied" aria-live="polite"></span>
+ </div>
+</div>
+</section>
+
+<style>
+.bars{display:grid;gap:8px;margin-top:16px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:10px;align-items:center;font-size:15px}
+.track{height:30px;position:relative;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.track span{position:absolute;top:0;bottom:0}
+.zero{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.bar .v{text-align:right;font-weight:600}
+</style>
+<section class="band">
+<div class="wrap">
+ <h2 id="sTitle">Owning pays off as the team grows</h2>
+ <p class="mute">Savings over the horizon at different team sizes, keeping every other input as set above. Green is money saved by owning; grey means renting is cheaper.</p>
+ <div class="bars" id="bars"></div>
+</div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+td a{color:inherit}
+.cav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px;margin-top:8px}
+@media(max-width:760px){.cav{grid-template-columns:minmax(0,1fr)}}
+.cav p{margin:0}
+.cav b{display:block}
+</style>
+<section class="band ctl">
+<div class="wrap">
+ <h2>Where the numbers come from</h2>
+ <div class="scroll">
+ <table class="stack">
+  <thead><tr><th>Figure</th><th>Value used</th><th>Source</th></tr></thead>
+  <tbody>
+   <tr><td>General AI seat (ChatGPT Business, Claude Team)</td><td>$25 per user per month (monthly billing); $20 on annual</td><td><a href="https://help.openai.com/en/articles/8792828">OpenAI help center</a>; <a href="https://runbear.io/posts/claude-enterprise-pricing-mid-market">Runbear, Nov 2026</a></td></tr>
+   <tr><td>Premium seat for heavy users</td><td>$100 to $125 per user per month</td><td><a href="https://help.openai.com/en/articles/8792828">OpenAI help center</a></td></tr>
+   <tr><td>Microsoft 365 Copilot</td><td>$30 enterprise add-on; $21 Business ($18 promo to Dec 2026)</td><td><a href="https://www.epcgroup.net/answers/microsoft-copilot-pricing-july-2026">EPC Group, Nov 2026</a></td></tr>
+   <tr><td>Specialist legal AI seat</td><td>About $399 small-firm tier; about $1,200 base tier (not published, reported)</td><td><a href="https://www.eesel.ai/blog/harvey-ai-pricing">eesel</a>; <a href="https://spellbook.com/learn/harvey-ai-pricing">Spellbook</a></td></tr>
+   <tr><td>NVIDIA DGX Spark 128GB</td><td>$6,950 (launched at $3,999)</td><td><a href="https://www.theregister.com/a/5300622">The Register</a></td></tr>
+   <tr><td>NVIDIA DGX Spark 64GB</td><td>From $4,999</td><td><a href="https://www.servethehome.com/nvidia-dgx-spark-64gb-launched-and-big-128gb-gb10-price-increases/?type=News">ServeTheHome</a></td></tr>
+   <tr><td>Mac Studio M5 Ultra 512GB</td><td>From $22,299</td><td><a href="https://www.techrepublic.com/article/news-apple-mac-studio-512gb-ram-price-specs/">TechRepublic</a></td></tr>
+   <tr><td>NVIDIA DGX Station GB300</td><td>About $100,000 (indicative)</td><td><a href="https://pi3g.com/?p=31780">pi3g, Nov 2026</a></td></tr>
+   <tr><td>Business electricity, Cambridge MA</td><td>About 22¢ per kWh</td><td><a href="https://poweroutage.us/electricity-rates/ma/cambridge">PowerOutage.us</a></td></tr>
+  </tbody>
+ </table>
+ </div>
+ <h2 style="margin-top:32px">What this model leaves out</h2>
+ <div class="cav">
+  <p><b>Quality gap</b>Local open models may not match the best cloud models on every task. The "cloud spend kept" input covers work a firm still sends to the cloud.</p>
+  <p><b>Specialist content</b>Legal tools bundle case law and research data. Owning hardware replaces the model, not the content licence.</p>
+  <p><b>Users per machine</b>How many people one box can serve depends on model size and usage. This is the biggest unknown, and the first question for Alpaca.</p>
+  <p><b>Prices move</b>Memory shortages pushed DGX Spark up about 75% in a year, and cloud seat prices change often. Check before relying on any figure.</p>
+ </div>
+ <p class="small mute" style="margin-top:20px">Built as an independent exercise from public prices, December 2026. Not affiliated with Alpaca Research.</p>
+</div>
+</section>
+
+<script id="model">
+function model(p){
+  const M=Math.round(p.years*12),g=p.growth/100,e=p.escal/100,k=p.keep/100;
+  const kw=p.watts/1000*24*30.4*p.kwh;
+  let owned=0,cr=0,co=0,be=null;const R=[],O=[];
+  let lastU=p.users,lastRent=0,lastOwnRun=0;
+  for(let m=0;m<M;m++){
+    const u=p.users*Math.pow(1+g,m/12),r=u/p.users,esc=Math.pow(1+e,Math.floor(m/12));
+    const rent=(u*p.gen+p.spec*r*p.specPrice+p.api*r)*esc+p.comp/12;
+    const need=Math.max(1,Math.ceil(u/p.upb));
+    let own=0;
+    if(need>owned){own+=(need-owned)*p.hw;owned=need}
+    if(m===0)own+=p.setup;
+    const run=owned*(p.sw+kw)+p.itHrs*p.itRate+k*rent;
+    own+=run;
+    if(m===M-1)own-=owned*p.hw*p.resid/100;
+    cr+=rent;co+=own;R.push(cr);O.push(co);
+    if(be===null&&co<=cr)be=m+1;
+    lastU=u;lastRent=rent;lastOwnRun=run;
+  }
+  return{R,O,rent:cr,own:co,save:cr-co,be,boxes:owned,rentPU:lastRent/lastU,ownPU:lastOwnRun/lastU};
+}
+</script>
+
+<script>
+{
+const HW={
+  spark128:{label:'NVIDIA DGX Spark 128GB',hw:6950,upb:10,watts:200},
+  spark64:{label:'NVIDIA DGX Spark 64GB',hw:4999,upb:6,watts:180},
+  mac:{label:'Mac Studio M5 Ultra 512GB',hw:22299,upb:25,watts:300},
+  station:{label:'NVIDIA DGX Station GB300',hw:100000,upb:150,watts:1500},
+  alpaca:{label:'Alpaca machine (placeholder)',hw:15000,upb:25,watts:250}
+};
+const base={users:50,growth:10,years:3,gen:25,spec:0,specPrice:399,api:300,comp:3000,escal:5,hwKey:'spark128',hw:6950,upb:10,watts:200,sw:100,kwh:0.22,itHrs:8,itRate:100,setup:5000,keep:20,resid:30};
+const PRE=[
+  {id:'law',name:'Law firm, 50 staff',v:{spec:10,specPrice:399,api:500,comp:6000,keep:30}},
+  {id:'heavy',name:'Heavy AI users, 50 staff',v:{gen:100,api:2000,comp:6000}},
+  {id:'office',name:'General office, 50 staff',v:{}},
+  {id:'big',name:'Growing firm, 150 staff',v:{users:150,growth:20,spec:20,specPrice:399,api:1500,comp:10000,keep:30,hwKey:'mac',hw:22299,upb:25,watts:300}}
+];
+const F=[
+ {g:'Your firm',items:[
+  ['users','Staff using AI','n',1,'',null],
+  ['growth','Headcount growth per year (%)','n',1,'',1],
+  ['years','Time horizon (years)','s',[1,2,3,4,5],'',null]
+ ]},
+ {g:'Rent: cloud AI',items:[
+  ['gen','General AI seat ($ per user per month)','n',1,'ChatGPT Business or Claude Team list price. Use 100 for premium seats.',0],
+  ['spec','Specialist AI seats (number)','n',1,'For example legal AI for attorneys.',1],
+  ['specPrice','Specialist seat price ($ per month)','n',1,'Reported small-firm tier about $399; base tier about $1,200.',0],
+  ['api','Extra usage and API spend ($ per month)','n',50,'Overage credits, agents, custom tools.',1],
+  ['comp','Compliance and vendor review ($ per year)','n',500,'Security reviews, data agreements, audits.',1],
+  ['escal','Cloud price increase per year (%)','n',1,'',1]
+ ]},
+ {g:'Own: local AI hardware',items:[
+  ['hwKey','Machine','sel',null,'',null],
+  ['hw','Price per machine ($)','n',100,'',0],
+  ['upb','Users one machine can serve','n',1,'Biggest unknown. Depends on model size and how often people use it.',1],
+  ['sw','Software and support per machine ($ per month)','n',10,'What a vendor like Alpaca might charge for its platform.',1],
+  ['watts','Average power draw per machine (W)','n',10,'',1],
+  ['kwh','Electricity ($ per kWh)','n',0.01,'About 22¢ for Cambridge businesses.',0],
+  ['itHrs','IT admin time (hours per month)','n',1,'',1],
+  ['itRate','IT cost per hour ($)','n',5,'',1],
+  ['setup','One-time setup ($)','n',500,'',1],
+  ['keep','Cloud spend kept after owning (%)','n',5,'Work still sent to cloud tools.',1],
+  ['resid','Resale value at end (%)','n',5,'',1]
+ ]}
+];
+const $=id=>document.getElementById(id);
+const money=v=>{const a=Math.abs(v),s=v<0?'-':'';return a>=1e6?s+'$'+(a/1e6).toFixed(2)+'M':a>=1e4?s+'$'+Math.round(a/1e3)+'k':s+'$'+Math.round(a).toLocaleString('en-US')};
+let p={...base},cur='law';
+try{const s=JSON.parse(localStorage.getItem('rvo')||'null');if(s&&s.p){p={...base,...s.p};cur=s.cur||''}else apply('law',false)}catch(_){apply('law',false)}
+
+function apply(id,go=true){const pr=PRE.find(x=>x.id===id);p={...base,...pr.v};cur=id;if(go){fill();run()}}
+$('presets').innerHTML=PRE.map(x=>`<button type="button" data-id="${x.id}">${x.name}</button>`).join('');
+$('presets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)apply(b.dataset.id)});
+
+$('groups').innerHTML=F.map(gr=>`<div><h3>${gr.g}</h3>${gr.items.map(([k,l,t,st,n,src])=>{
+  const tag=src===0?'<span class="tag src">sourced</span>':src===1?'<span class="tag gs">assumption</span>':'';
+  let c;
+  if(t==='sel')c=`<select id="in-${k}">${Object.entries(HW).map(([hk,h])=>`<option value="${hk}">${h.label}</option>`).join('')}</select>`;
+  else if(t==='s')c=`<select id="in-${k}">${st.map(v=>`<option value="${v}">${v}</option>`).join('')}</select>`;
+  else c=`<input id="in-${k}" type="number" inputmode="decimal" min="0" step="${st}">`;
+  return `<div class="f${t==='sel'?' wide':''}"><label for="in-${k}">${l}${tag}</label>${c}${n?`<div class="n">${n}</div>`:''}</div>`;
+}).join('')}</div>`).join('');
+
+function fill(){F.forEach(gr=>gr.items.forEach(([k])=>{$('in-'+k).value=p[k]}));
+  document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===cur))}
+$('groups').addEventListener('input',ev=>{
+  const k=ev.target.id.slice(3);
+  if(k==='hwKey'){p.hwKey=ev.target.value;Object.assign(p,{hw:HW[p.hwKey].hw,upb:HW[p.hwKey].upb,watts:HW[p.hwKey].watts});fill()}
+  else{const v=parseFloat(ev.target.value);if(!isFinite(v))return;p[k]=k==='upb'||k==='users'?Math.max(1,v):Math.max(0,v)}
+  cur='';document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed','false'));run();
+});
+
+let last=null;
+function run(){
+  const r=model(p);last=r;
+  try{localStorage.setItem('rvo',JSON.stringify({p,cur}))}catch(_){}
+  $('hLabel').textContent=r.save>=0?`Saved over ${p.years} year${p.years>1?'s':''} by owning`:`Extra cost over ${p.years} year${p.years>1?'s':''} if owning`;
+  $('hSave').textContent=money(Math.abs(r.save));
+  $('hSave').style.opacity=r.save>=0?'1':'.75';
+  $('hBe').textContent=r.be?`Month ${r.be}`:'Not reached';
+  $('hPct').textContent=Math.round(r.own/r.rent*100)+'%';
+  $('hRu').textContent=money(r.rentPU);
+  $('hOu').textContent=money(r.ownPU);
+  draw();bars();
+}
+
+function draw(){
+  const svg=$('chart'),W=svg.clientWidth||600,H=340,pl=58,pr=12,pt=14,pb=34;
+  if(!last)return;
+  const R=last.R,O=last.O,n=R.length,mx=Math.max(...R,...O)*1.05||1;
+  const x=i=>pl+(W-pl-pr)*(i+1)/n,y=v=>pt+(H-pt-pb)*(1-v/mx);
+  const path=a=>`M${pl},${y(0)} `+a.map((v,i)=>`L${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  let s='';
+  for(let t=0;t<=4;t++){const v=mx*t/4;s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${money(v)}</text>`}
+  for(let yr=1;yr<=n/12;yr++){const xx=x(yr*12-1);s+=`<text x="${xx}" y="${H-10}" text-anchor="end" font-size="12" fill="var(--mute)">Year ${yr}</text>`}
+  if(last.be){const xx=x(last.be-1),lab=`Breakeven, month ${last.be}`,left=xx>W*0.6;
+    s+=`<line x1="${xx}" x2="${xx}" y1="${pt}" y2="${H-pb}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="5 4"/><text x="${left?xx-6:xx+6}" y="${pt+14}" text-anchor="${left?'end':'start'}" font-size="13" font-weight="600" fill="var(--ink)">${lab}</text>`}
+  s+=`<path d="${path(R)}" fill="none" stroke="var(--rent)" stroke-width="3"/><path d="${path(O)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+  s+=`<text x="${W-pr}" y="${y(R[n-1])-8}" text-anchor="end" font-size="13" font-weight="600" fill="var(--rent)">Rent ${money(R[n-1])}</text>`;
+  s+=`<text x="${W-pr}" y="${y(O[n-1])+(O[n-1]<R[n-1]?18:-8)}" text-anchor="end" font-size="13" font-weight="600" fill="var(--acc)">Own ${money(O[n-1])}</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+
+function bars(){
+  const sizes=[10,25,50,100,150,200],ratio=p.spec/p.users;
+  const rs=sizes.map(u=>({u,s:model({...p,users:u,spec:ratio*u}).save}));
+  const mx=Math.max(...rs.map(r=>Math.abs(r.s)))||1,hasNeg=rs.some(r=>r.s<0),hasPos=rs.some(r=>r.s>0);
+  const z=hasNeg&&hasPos?mx/(2*mx)*100:hasNeg?100:0;
+  const span=hasNeg&&hasPos?50:100;
+  $('bars').innerHTML=rs.map(r=>{const w=Math.abs(r.s)/mx*span,pos=r.s>=0;
+    const st=pos?`left:${z}%;width:${w}%;background:var(--acc)`:`left:${z-w}%;width:${w}%;background:var(--mute)`;
+    return `<div class="bar"><span>${r.u} staff</span><div class="track"><span style="${st}"></span>${hasNeg&&hasPos?`<i class="zero" style="left:${z}%"></i>`:''}</div><span class="v">${pos?'':'-'}${money(Math.abs(r.s))}</span></div>`}).join('');
+  const firstPos=rs.find(r=>r.s>0);
+  $('sTitle').textContent=!firstPos?'At these inputs, renting stays cheaper at every team size':rs[0].s>0?'Owning saves money at every team size shown':`Owning starts to pay off at about ${firstPos.u} staff`;
+}
+
+$('copy').addEventListener('click',async()=>{
+  if(!last)return;
+  const t=`Rent vs own AI, ${p.users} staff over ${p.years} years: rent ${money(last.rent)}, own ${money(last.own)}, ${last.save>=0?'saving':'extra cost'} ${money(Math.abs(last.save))}. Breakeven: ${last.be?'month '+last.be:'not reached'}. Machines: ${last.boxes} x ${money(p.hw)}, ${p.upb} users each (assumption).`;
+  try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied'}catch(_){$('copied').textContent=t}
+});
+
+fill();run();
+}
+</script>
+</body>
+</html>
